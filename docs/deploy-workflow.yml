@@ -1,0 +1,41 @@
+# Example deploy workflow for the expense-api repository (copy to
+# .github/workflows/deploy.yml there). It uses GitHub's OIDC token to assume
+# the role Terraform created, so no AWS keys are stored in GitHub.
+#
+# Set these repository variables first (Settings > Secrets and variables > Actions > Variables):
+#   AWS_REGION, AWS_DEPLOY_ROLE_ARN, ECR_REPOSITORY_URL, ECS_CLUSTER, ECS_SERVICE
+# (all printed by `terraform output`).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write # lets the job request a GitHub OIDC token
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the image
+        run: |
+          docker build -t "${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}" -t "${{ vars.ECR_REPOSITORY_URL }}:latest" .
+          docker push --all-tags "${{ vars.ECR_REPOSITORY_URL }}"
+
+      - name: Roll out the new image
+        run: |
+          aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" --service "${{ vars.ECS_SERVICE }}" --force-new-deployment
+          aws ecs wait services-stable --cluster "${{ vars.ECS_CLUSTER }}" --services "${{ vars.ECS_SERVICE }}"
