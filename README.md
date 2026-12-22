@@ -4,6 +4,8 @@
 
 > Portfolio project, built with AI-assisted engineering. I designed it, reviewed every file and can walk through any part of it.
 
+**[See the architecture page](https://csjony.github.io/aws-deploy/)**: the design, every resource by file, the keyless deploy workflow, and the validate and lint results from the latest CI run.
+
 **Cost:** nothing here runs or costs money until you `terraform apply` it in your own AWS account. Once applied, the load balancer, Fargate task and database are billed while they exist. Check the AWS pricing calculator for your region, and run `terraform destroy` when you're done.
 
 ## Architecture
