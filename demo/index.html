@@ -3,56 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>aws-deploy: a FastAPI app on ECS Fargate and RDS, in Terraform</title>
-<meta name="description" content="Terraform that runs a FastAPI and PostgreSQL app on AWS: ECS Fargate behind a load balancer, RDS, Secrets Manager, CloudWatch alarms and keyless GitHub Actions deploys through OIDC.">
+<title>aws-deploy: production AWS for a small API, in Terraform</title>
+<meta name="description" content="Terraform for ECS Fargate, an Application Load Balancer, RDS PostgreSQL, Secrets Manager, autoscaling, CloudWatch alarms and keyless GitHub Actions deploys, with tests and a security scan in CI.">
 <link rel="stylesheet" href="demo.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="brand" href="./">aws-deploy <small>Terraform for ECS Fargate and RDS</small></a>
-  <nav><a href="https://github.com/csjony/aws-deploy">Source on GitHub</a></nav>
+  <a class="brand" href="./">aws-deploy <small>Terraform on AWS</small></a>
+  <nav><a href="#architecture">Architecture</a><a href="#security">Security scan</a><a href="#tests">Tests</a><a href="#deploy">Deploys</a><a href="https://github.com/csjony/aws-deploy">Source on GitHub</a></nav>
 </div></header>
 <main class="wrap">
   <section class="hero">
     <h1>Production AWS for a small API, with nothing left open.</h1>
-    <p>This Terraform runs <a href="https://csjony.github.io/expense-api/">Spendwise</a>, a FastAPI and PostgreSQL app, on AWS: ECS Fargate behind a load balancer, RDS PostgreSQL in private subnets, secrets generated into Secrets Manager, alarms to email, and deploys from GitHub Actions with no stored AWS keys.</p>
-    <div class="chips"><span class="chip">Terraform</span><span class="chip">ECS Fargate</span><span class="chip">Application Load Balancer</span><span class="chip">RDS PostgreSQL 16</span><span class="chip">Secrets Manager</span><span class="chip">CloudWatch + SNS</span><span class="chip">GitHub Actions OIDC</span><span class="chip">tflint</span></div>
+    <p>This Terraform runs <a href="https://csjony.github.io/expense-api/">Spendwise</a>, a FastAPI and PostgreSQL app, on AWS: ECS Fargate behind a load balancer with autoscaling, RDS PostgreSQL in private subnets that only takes TLS, secrets generated into Secrets Manager, flow logs and alarms, and deploys from GitHub Actions with no stored AWS keys and immutable, scanned images.</p>
+    <div class="chips"><span class="chip">Terraform</span><span class="chip">ECS Fargate</span><span class="chip">Application Load Balancer</span><span class="chip">RDS PostgreSQL 16</span><span class="chip">Secrets Manager</span><span class="chip">CloudWatch + SNS</span><span class="chip">GitHub Actions OIDC</span><span class="chip">terraform test</span><span class="chip">Checkov</span><span class="chip">Trivy</span></div>
   </section>
-  <section>
-    <h2>Architecture</h2>
-    <div class="flow"><pre class="mermaid">
-flowchart TB
-    U([Internet]) -- "80 / 443" --> ALB[Application Load Balancer<br/>public subnets, 2 AZs]
-    ALB -- "8000, only from the ALB's security group" --> ECS[ECS Fargate<br/>expense-api tasks]
-    ECS -- "5432, only from the API's security group" --> RDS[(RDS PostgreSQL 16<br/>private subnets, encrypted, backups)]
-    SM[Secrets Manager<br/>DATABASE_URL, JWT_SECRET] -. injected at start .-> ECS
-    ECS --> CW[CloudWatch Logs]
-    AL[CloudWatch alarms] --> SNS[SNS] --> EM([email])
-    GH[GitHub Actions on main] -- OIDC, no stored keys --> IAM[deploy role] --> ECR[(ECR)]
-    IAM -- update service --> ECS
-    </pre></div>
+  <div class="stats" id="stats"></div>
+
+  <section id="architecture" class="panel" style="margin-top:18px">
+    <h2>Architecture <span class="muted small">click a part to see its Terraform, checks and tests</span></h2>
+    <div class="arch"><svg id="diagram" viewBox="0 0 760 560" role="img" aria-label="Architecture diagram"></svg><div class="detail" id="detail"></div></div>
   </section>
-  <section style="margin-top:24px">
-    <h2>What's in the code</h2>
-    <p class="muted">{{TOTAL}} resources, each file one concern. Alarms that email you:</p>
-    <div class="chips" style="margin-bottom:14px">{{ALARMS}}</div>
-    {{RESOURCES}}
+
+  <section id="security" class="panel">
+    <h2>Security scan</h2>
+    <p class="muted small" id="scan-note"></p>
+    <h3>Accepted on purpose, each with its reason in the code</h3>
+    <table><thead><tr><th>Check</th><th>Resource</th><th>Why</th></tr></thead><tbody id="accepted"></tbody></table>
+    <details style="margin-top:12px"><summary class="small" style="cursor:pointer;color:var(--accent)" id="passed-summary"></summary><table><thead><tr><th>Check</th><th>Resources</th></tr></thead><tbody id="passed"></tbody></table></details>
   </section>
-  <section style="margin-top:24px">
-    <h2>Checked by CI</h2>
-    <p class="muted">Applying this creates billed resources in an AWS account, so CI never applies it. It formats, validates and lints the code on every push. This run: {{WHEN}}.</p>
-    {{CHECKS}}
+
+  <section id="tests" class="panel">
+    <h2>Tests</h2>
+    <p class="muted small" id="tests-note"></p>
+    <ul class="tests" id="test-list"></ul>
+    <h3>Also on every push</h3>
+    <pre class="term" id="checks"></pre>
   </section>
-  <section style="margin-top:24px">
+
+  <section id="deploy" class="panel">
     <h2>The keyless deploy workflow</h2>
-    <p class="muted">Goes in the app's repository. GitHub hands the run a short-lived token; AWS trusts it only for pushes to main of that one repository.</p>
-    <pre class="term">{{WORKFLOW}}</pre>
+    <p class="muted small">Goes in the app's repository. GitHub hands the run a short-lived token, and AWS trusts it only for pushes to main of that one repository. The image is scanned with Trivy and tagged with its commit, the tag can never move, and ECS gets a new task definition that names it, so a rollback is the previous revision.</p>
+    <pre class="term" id="workflow"></pre>
   </section>
+  <p class="note">Nothing here runs or costs money until someone applies it in their own AWS account, so CI never applies it: it formats, validates, lints, tests against a mocked AWS provider and scans it on every push.</p>
 </main>
 <footer class="wrap">A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering.</footer>
-<script type="module">
-  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-  mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

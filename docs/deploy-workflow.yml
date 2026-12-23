@@ -3,7 +3,7 @@
 # the role Terraform created, so no AWS keys are stored in GitHub.
 #
 # Set these repository variables first (Settings > Secrets and variables > Actions > Variables):
-#   AWS_REGION, AWS_DEPLOY_ROLE_ARN, ECR_REPOSITORY_URL, ECS_CLUSTER, ECS_SERVICE
+#   AWS_REGION, AWS_DEPLOY_ROLE_ARN, ECR_REPOSITORY_URL, ECS_CLUSTER, ECS_SERVICE, ECS_TASK_FAMILY
 # (all printed by `terraform output`).
 name: Deploy
 
@@ -19,23 +19,52 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    env:
+      # Tagged with the commit it was built from; ECR refuses to move a tag, so it always
+      # means this image.
+      IMAGE: ${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t "$IMAGE" .
+
+      # Stop before anything reaches AWS if the image has a known critical or high
+      # vulnerability with a fix available.
+      - name: Scan it for known vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - id: ecr
-        uses: aws-actions/amazon-ecr-login@v2
+      - uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build and push the image
-        run: |
-          docker build -t "${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}" -t "${{ vars.ECR_REPOSITORY_URL }}:latest" .
-          docker push --all-tags "${{ vars.ECR_REPOSITORY_URL }}"
+      - name: Push it
+        run: docker push "$IMAGE"
 
-      - name: Roll out the new image
-        run: |
-          aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" --service "${{ vars.ECS_SERVICE }}" --force-new-deployment
-          aws ecs wait services-stable --cluster "${{ vars.ECS_CLUSTER }}" --services "${{ vars.ECS_SERVICE }}"
+      # A new task definition revision that runs this image; the previous revision is
+      # the rollback.
+      - name: Fetch the running task definition
+        run: aws ecs describe-task-definition --task-definition "${{ vars.ECS_TASK_FAMILY }}" --query taskDefinition > task-definition.json
+
+      - id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: api
+          image: ${{ env.IMAGE }}
+
+      - name: Roll it out and wait until it's healthy
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          service: ${{ vars.ECS_SERVICE }}
+          wait-for-service-stability: true

@@ -1,4 +1,5 @@
 resource "aws_sns_topic" "alarms" {
+  # checkov:skip=CKV_AWS_26:CloudWatch alarms can't publish to a topic encrypted with the AWS-managed SNS key; a customer key would be needed.
   name = "${var.project}-alarms"
 }
 

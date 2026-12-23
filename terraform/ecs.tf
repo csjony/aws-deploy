@@ -1,6 +1,8 @@
 resource "aws_cloudwatch_log_group" "api" {
+  # checkov:skip=CKV_AWS_158:CloudWatch encrypts logs at rest already; a customer key adds a monthly cost and a key policy to keep.
+  # checkov:skip=CKV_AWS_338:Kept for log_retention_days (30 by default); a year is a compliance choice, not a default.
   name              = "/ecs/${var.project}"
-  retention_in_days = 30
+  retention_in_days = var.log_retention_days
 }
 
 resource "aws_ecs_cluster" "main" {
@@ -99,6 +101,7 @@ resource "aws_ecs_service" "api" {
 
   # Public subnets with a public IP avoid a NAT gateway (a fixed monthly cost).
   # The security group still only lets the load balancer in.
+  # checkov:skip=CKV_AWS_333:Public IPs instead of a NAT gateway, which has a fixed monthly cost; the security group only lets the load balancer in.
   network_configuration {
     subnets          = aws_subnet.public[*].id
     security_groups  = [aws_security_group.app.id]
@@ -118,6 +121,12 @@ resource "aws_ecs_service" "api" {
   }
 
   health_check_grace_period_seconds = 60
+
+  # Deploys register a new task definition for each image, so Terraform leaves the
+  # running one alone, and the task count to autoscaling.
+  lifecycle {
+    ignore_changes = [task_definition, desired_count]
+  }
 
   depends_on = [aws_lb_listener.http]
 }

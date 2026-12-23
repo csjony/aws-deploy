@@ -17,9 +17,9 @@ variable "vpc_cidr" {
 }
 
 variable "image_tag" {
-  description = "Tag of the expense-api image in ECR to run."
+  description = "Image tag for the first task definition. Later deploys register their own, tagged with the commit."
   type        = string
-  default     = "latest"
+  default     = "initial"
 }
 
 variable "container_port" {
@@ -41,7 +41,7 @@ variable "task_memory" {
 }
 
 variable "desired_count" {
-  description = "How many API tasks to run."
+  description = "How many API tasks to start with; autoscaling moves it between this and max_count."
   type        = number
   default     = 1
 
@@ -89,6 +89,45 @@ variable "github_repository" {
 
 variable "create_github_oidc_provider" {
   description = "Create the GitHub OIDC provider. Set false if the account already has one."
+  type        = bool
+  default     = true
+}
+
+variable "max_count" {
+  description = "The most API tasks autoscaling may run."
+  type        = number
+  default     = 4
+
+  validation {
+    condition     = var.max_count >= 1 && var.max_count <= 20
+    error_message = "max_count must be between 1 and 20."
+  }
+}
+
+variable "cpu_target" {
+  description = "Average CPU, in percent, that autoscaling keeps the API tasks at."
+  type        = number
+  default     = 60
+
+  validation {
+    condition     = var.cpu_target >= 20 && var.cpu_target <= 90
+    error_message = "cpu_target must be between 20 and 90."
+  }
+}
+
+variable "log_retention_days" {
+  description = "How long CloudWatch keeps the API's logs and the rejected-traffic flow logs."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = contains([1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653], var.log_retention_days)
+    error_message = "log_retention_days must be a retention period CloudWatch Logs accepts, such as 30, 90 or 365."
+  }
+}
+
+variable "deletion_protection" {
+  description = "Stop the load balancer from being deleted by accident. Turn off only to tear down."
   type        = bool
   default     = true
 }

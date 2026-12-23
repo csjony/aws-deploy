@@ -33,8 +33,16 @@ jobs:
           terraform version -json > ../version.json
           tflint --init > /dev/null
           tflint --format compact > ../tflint.txt
+          terraform test -no-color | tee ../test.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Security scan
+        run: |
+          pip install --quiet checkov==3.4.16
+          checkov -d terraform --framework terraform --skip-download --soft-fail -o json > checkov.json
       - name: Build the page
-        run: python3 demo/build.py site validate.json tflint.txt version.json
+        run: python3 demo/build.py site validate.json tflint.txt version.json test.txt checkov.json
       - name: Publish to GitHub Pages
         if: github.ref == 'refs/heads/main'
         run: |

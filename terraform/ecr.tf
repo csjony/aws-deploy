@@ -1,13 +1,13 @@
 resource "aws_ecr_repository" "api" {
   name                 = var.project
-  image_tag_mutability = "MUTABLE" # "latest" is moved on each deploy
+  image_tag_mutability = "IMMUTABLE" # each deploy pushes a new tag: the commit it was built from
 
   image_scanning_configuration {
     scan_on_push = true
   }
 
   encryption_configuration {
-    encryption_type = "AES256"
+    encryption_type = "KMS" # the account's AWS-managed key for ECR
   }
 }
 

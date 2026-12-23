@@ -23,3 +23,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - run: tflint --format compact
+      # The AWS provider is mocked in the tests, so they need no account.
+      - run: terraform test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Security scan
+        run: |
+          pip install --quiet checkov==3.4.16
+          checkov -d . --framework terraform --skip-download --compact --quiet

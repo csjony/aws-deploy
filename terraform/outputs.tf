@@ -24,3 +24,8 @@ output "ecs_service" {
 output "log_group" {
   value = aws_cloudwatch_log_group.api.name
 }
+
+output "ecs_task_family" {
+  description = "The task definition family deploys register new revisions in."
+  value       = aws_ecs_task_definition.api.family
+}

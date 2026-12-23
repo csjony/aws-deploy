@@ -1,4 +1,5 @@
 data "aws_availability_zones" "available" {
+  # checkov:skip=CKV_AWS_394:Only the first two zones are used, and zone names sort, so a new zone doesn't change them.
   state = "available"
 }
 
@@ -12,6 +13,56 @@ resource "aws_vpc" "main" {
   enable_dns_hostnames = true
 
   tags = { Name = var.project }
+}
+
+# The VPC's default security group allows traffic between its members; nothing uses it,
+# so it gets no rules at all.
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+}
+
+# Rejected connections are logged, so probing and misconfigured rules show up. Accepted
+# traffic isn't, which keeps the log small and cheap.
+resource "aws_flow_log" "rejected" {
+  vpc_id          = aws_vpc.main.id
+  traffic_type    = "REJECT"
+  log_destination = aws_cloudwatch_log_group.flow.arn
+  iam_role_arn    = aws_iam_role.flow_log.arn
+}
+
+resource "aws_cloudwatch_log_group" "flow" {
+  # checkov:skip=CKV_AWS_158:CloudWatch encrypts logs at rest already; a customer key adds a monthly cost and a key policy to keep.
+  # checkov:skip=CKV_AWS_338:Kept for log_retention_days (30 by default); a year is a compliance choice, not a default.
+  name              = "/vpc/${var.project}/rejected"
+  retention_in_days = var.log_retention_days
+}
+
+data "aws_iam_policy_document" "flow_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["vpc-flow-logs.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "flow_log" {
+  name               = "${var.project}-flow-log"
+  assume_role_policy = data.aws_iam_policy_document.flow_assume.json
+}
+
+data "aws_iam_policy_document" "flow_write" {
+  statement {
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
+    resources = ["${aws_cloudwatch_log_group.flow.arn}:*"]
+  }
+}
+
+resource "aws_iam_role_policy" "flow_log" {
+  name   = "write-flow-logs"
+  role   = aws_iam_role.flow_log.id
+  policy = data.aws_iam_policy_document.flow_write.json
 }
 
 resource "aws_internet_gateway" "main" {
@@ -72,6 +123,8 @@ resource "aws_security_group" "alb" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "alb_http" {
+  # checkov:skip=CKV_AWS_260:Port 80 only redirects to HTTPS once a certificate is set; browsers still try it first.
+  description       = "HTTP from anywhere, redirected to HTTPS when a certificate is set"
   security_group_id = aws_security_group.alb.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
@@ -80,6 +133,7 @@ resource "aws_vpc_security_group_ingress_rule" "alb_http" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "alb_https" {
+  description       = "HTTPS from anywhere"
   security_group_id = aws_security_group.alb.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
@@ -88,6 +142,7 @@ resource "aws_vpc_security_group_ingress_rule" "alb_https" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "alb_to_app" {
+  description                  = "To the API tasks only"
   security_group_id            = aws_security_group.alb.id
   referenced_security_group_id = aws_security_group.app.id
   ip_protocol                  = "tcp"
@@ -102,6 +157,7 @@ resource "aws_security_group" "app" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
+  description                  = "From the load balancer only"
   security_group_id            = aws_security_group.app.id
   referenced_security_group_id = aws_security_group.alb.id
   ip_protocol                  = "tcp"
@@ -111,6 +167,7 @@ resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
 
 # Tasks need outbound HTTPS to pull images from ECR, read secrets and send logs.
 resource "aws_vpc_security_group_egress_rule" "app_https" {
+  description       = "HTTPS out, for ECR, Secrets Manager and CloudWatch Logs"
   security_group_id = aws_security_group.app.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
@@ -119,6 +176,7 @@ resource "aws_vpc_security_group_egress_rule" "app_https" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "app_to_db" {
+  description                  = "PostgreSQL, to the database only"
   security_group_id            = aws_security_group.app.id
   referenced_security_group_id = aws_security_group.db.id
   ip_protocol                  = "tcp"
@@ -133,6 +191,7 @@ resource "aws_security_group" "db" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "db_from_app" {
+  description                  = "PostgreSQL from the API tasks only"
   security_group_id            = aws_security_group.db.id
   referenced_security_group_id = aws_security_group.app.id
   ip_protocol                  = "tcp"
