@@ -1,12 +1,49 @@
-# aws-deploy
+<div align="center">
 
-**Terraform** that runs [expense-api](https://github.com/csjony/expense-api) (FastAPI + PostgreSQL) on **AWS**: ECS Fargate behind a load balancer with autoscaling, RDS PostgreSQL that only takes TLS, secrets in Secrets Manager, VPC flow logs, CloudWatch logs and alarms, and keyless deploys of immutable, scanned images from GitHub Actions through OIDC. It's tested with `terraform test` against a mocked AWS provider and scanned with Checkov on every push.
+# AWS deploy
+
+**Production AWS for a small API in Terraform: ECS Fargate, RDS, autoscaling and keyless deploys, with 9 terraform tests and 190 security checks on every push.**
+
+<p><a href="https://csjony.github.io/aws-deploy/"><img alt="Architecture page" src="https://img.shields.io/badge/Architecture%20page-click%20through%20it-1e293b?style=for-the-badge"></a></p>
+
+<p><a href="https://github.com/csjony/aws-deploy/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/csjony/aws-deploy/actions/workflows/ci.yml/badge.svg"></a>
+<a href="https://github.com/csjony/aws-deploy/actions/workflows/pages.yml"><img alt="Demo site build" src="https://github.com/csjony/aws-deploy/actions/workflows/pages.yml/badge.svg"></a><br>
+<img alt="Terraform" src="https://img.shields.io/badge/Terraform-844FBA?style=flat-square&logo=terraform&logoColor=white">
+<img alt="AWS ECS Fargate" src="https://img.shields.io/badge/AWS%20ECS%20Fargate-FF9900?style=flat-square">
+<img alt="RDS PostgreSQL" src="https://img.shields.io/badge/RDS%20PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white">
+<img alt="GitHub OIDC" src="https://img.shields.io/badge/GitHub%20OIDC-181717?style=flat-square&logo=github&logoColor=white">
+<img alt="Checkov" src="https://img.shields.io/badge/Checkov-6E40C9?style=flat-square">
+<img alt="Trivy" src="https://img.shields.io/badge/Trivy-1904DA?style=flat-square">
+<img alt="license MIT" src="https://img.shields.io/badge/license%20MIT-64748b?style=flat-square"></p>
+
+</div>
 
 > Portfolio project, built with AI-assisted engineering. I designed it, reviewed every file and can walk through any part of it.
 
-**[See the architecture page](https://csjony.github.io/aws-deploy/)**: click any part of the diagram to see its Terraform, the security checks it passes and the tests that cover it; every accepted Checkov finding with its reason; the test results; and the deploy workflow, all from the latest CI run.
+![AWS deploy walkthrough: the architecture page, a part's checks and tests, the security scan, the tests and the deploy workflow](docs/walkthrough.gif)
 
-**Cost:** nothing here runs or costs money until you `terraform apply` it in your own AWS account. Once applied, the load balancer, Fargate task and database are billed while they exist. Check the AWS pricing calculator for your region, and run `terraform destroy` when you're done.
+The Terraform runs [Spendwise](https://github.com/csjony/expense-api) (FastAPI and PostgreSQL) on AWS: ECS Fargate behind a load balancer with autoscaling, RDS PostgreSQL that only takes TLS, secrets in Secrets Manager, VPC flow logs, CloudWatch alarms, and deploys from GitHub Actions through OIDC with no stored AWS keys.
+
+**Cost:** nothing here runs or costs money until you `terraform apply` it in your own AWS account. Once applied, the load balancer, Fargate task and database are billed while they exist; run `terraform destroy` when you're done.
+
+## For reviewers
+
+**What it shows, in 30 seconds**
+
+- Least privilege by design: the database is private and only takes connections from the API, the API only from the load balancer, and the deploy role is trusted only for one repository's main branch.
+- Infrastructure tested like code: `terraform test` with a mocked provider checks what the design depends on, and Checkov fails the build on any new finding.
+- Supply-chain care: images scanned with Trivy, ECR tags immutable and encrypted, rollbacks to the previous task definition.
+- Operations: autoscaling on CPU, alarms to SNS, flow logs and log retention set by variables.
+
+**Code worth reading**
+
+| File | Why |
+| --- | --- |
+| [`terraform/network.tf`](terraform/network.tf) | VPC, subnets and security groups, each rule with a description |
+| [`terraform/github_oidc.tf`](terraform/github_oidc.tf) | Keyless deploys: the OIDC trust limited to one repo and branch |
+| [`terraform/database.tf`](terraform/database.tf) | RDS that only takes TLS, with IAM auth and logs |
+| [`terraform/tests/security.tftest.hcl`](terraform/tests/security.tftest.hcl) | The tests, against a mocked AWS provider |
+| [`docs/deploy-workflow.yml`](docs/deploy-workflow.yml) | The deploy workflow: build, scan, push, roll out |
 
 ## Architecture
 
