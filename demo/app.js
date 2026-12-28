@@ -33,11 +33,11 @@ const PARTS = {
 
 // x, y, w, h for each box.
 const BOX = {
-  internet: [300, 10, 160, 46], github: [570, 10, 170, 46],
-  alb: [140, 120, 200, 52], ecs: [140, 250, 200, 52], scaling: [370, 250, 140, 52], db: [140, 410, 200, 52],
-  secrets: [570, 150, 170, 52], ecr: [570, 250, 170, 52], alarms: [570, 350, 170, 52],
+  internet: [290, 10, 180, 50], github: [580, 10, 200, 50],
+  alb: [140, 125, 210, 66], scaling: [380, 125, 150, 66], ecs: [140, 270, 210, 66], db: [140, 440, 210, 66],
+  ecr: [580, 140, 200, 66], secrets: [580, 270, 200, 66], alarms: [580, 400, 200, 66],
 };
-const VPC = [100, 90, 440, 450];
+const VPC = [100, 90, 450, 470];
 const EDGES = [
   ["internet", "alb", "80 / 443"], ["alb", "ecs", "8000, only from the LB"], ["ecs", "db", "5432 + TLS, only from the API"],
   ["secrets", "ecs", "at start"], ["ecr", "ecs", "image"], ["github", "ecr", "push"], ["scaling", "ecs", ""], ["ecs", "alarms", "metrics"],
@@ -74,16 +74,15 @@ function edge([a, b, label]) {
 let svg = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>`;
 svg += `<g class="box" data-part="vpc"><rect class="zone" x="${VPC[0]}" y="${VPC[1]}" width="${VPC[2]}" height="${VPC[3]}" rx="14" style="fill:transparent;stroke:var(--line);stroke-dasharray:6 4"/></g>`;
 svg += `<text class="zone-label" x="${VPC[0] + 12}" y="${VPC[1] + 18}">VPC · click the border for the network</text>`;
-svg += `<rect class="zone" x="120" y="105" width="400" height="215" rx="10"/><text class="zone-label" x="350" y="310">public subnets</text>`;
-svg += `<rect class="zone" x="120" y="380" width="400" height="140" rx="10"/><text class="zone-label" x="350" y="510">private subnets, no internet route</text>`;
+svg += `<rect class="zone" x="120" y="105" width="420" height="250" rx="10"/><text class="zone-label" x="132" y="349">public subnets</text>`;
+svg += `<rect class="zone" x="120" y="415" width="420" height="130" rx="10"/><text class="zone-label" x="530" y="537" text-anchor="end">private subnets, no internet route</text>`;
 svg += EDGES.map(edge).join("");
 for (const [k, [x, y, w, h]] of Object.entries(BOX)) {
   const ok = checksFor(passed, k).length, acc = checksFor(skipped, k).length;
   svg += `<g class="box" data-part="${k}" tabindex="0" role="button" aria-label="${esc(PARTS[k].title)}">
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>
     <text x="${x + 12}" y="${y + 21}">${esc(PARTS[k].title)}</text><text class="sub" x="${x + 12}" y="${y + 38}">${esc(PARTS[k].sub)}</text>
-    ${ok ? `<text class="shield" x="${x + w - 10}" y="${y + 21}" text-anchor="end">✓${ok}</text>` : ""}
-    ${acc ? `<text class="shield" x="${x + w - 10}" y="${y + 38}" text-anchor="end" style="fill:var(--warn)">${acc} accepted</text>` : ""}</g>`;
+    ${ok || acc ? `<text class="shield" x="${x + 12}" y="${y + 56}">${ok ? `✓ ${ok} checks` : ""}${acc ? `<tspan style="fill:var(--warn)">${ok ? " · " : ""}${acc} accepted</tspan>` : ""}</text>` : ""}</g>`;
 }
 $("diagram").innerHTML = svg;
 
