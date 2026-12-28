@@ -77,7 +77,7 @@ h3 { font-size: 14px; margin: 14px 0 8px; color: var(--muted); font-weight: 600;
 .arch svg .zone { fill: none; stroke: var(--line); stroke-dasharray: 5 4; }
 .arch svg .zone-label { fill: var(--muted); font: 11px system-ui, sans-serif; }
 .arch svg .edge { stroke: var(--muted); stroke-width: 1.4; fill: none; marker-end: url(#arrow); }
-.arch svg .edge-label { fill: var(--muted); font: 10.5px system-ui, sans-serif; }
+.arch svg .edge-label { fill: var(--muted); font: 10.5px system-ui, sans-serif; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
 .arch svg .shield { fill: var(--ok); font: 700 11px system-ui, sans-serif; }
 .detail h3 { color: var(--text); font-size: 16px; margin: 0 0 4px; }
 .detail ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }

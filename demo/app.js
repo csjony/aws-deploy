@@ -69,14 +69,15 @@ function edge([a, b, label]) {
   else { sy = ay; ey = by; sx = ax < bx ? x1 + w1 : x1; ex = ax < bx ? x2 : x2 + w2; if (Math.abs(ay - by) > 40) { sy = ay; ey = by; } }
   const path = Math.abs(ay - by) > 40 && Math.abs(ax - bx) > 40 ? `M${sx},${sy} C${(sx + ex) / 2},${sy} ${(sx + ex) / 2},${ey} ${ex},${ey}` : `M${sx},${sy} L${ex},${ey}`;
   const lx = (sx + ex) / 2 + (Math.abs(ax - bx) < 40 ? 8 : 0), ly = (sy + ey) / 2 - (Math.abs(ax - bx) < 40 ? 0 : 6);
-  return `<path class="edge" d="${path}"/>${label ? `<text class="edge-label" x="${lx}" y="${ly}">${esc(label)}</text>` : ""}`;
+  return [`<path class="edge" d="${path}"/>`, label ? `<text class="edge-label" x="${lx}" y="${ly}">${esc(label)}</text>` : ""];
 }
 let svg = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>`;
 svg += `<g class="box" data-part="vpc"><rect class="zone" x="${VPC[0]}" y="${VPC[1]}" width="${VPC[2]}" height="${VPC[3]}" rx="14" style="fill:transparent;stroke:var(--line);stroke-dasharray:6 4"/></g>`;
-svg += `<text class="zone-label" x="${VPC[0] + 12}" y="${VPC[1] + 18}">VPC · click the border for the network</text>`;
+svg += `<text class="zone-label" x="${VPC[0] + 12}" y="${VPC[1] + VPC[3] - 8}">VPC · click the border for the network</text>`;
 svg += `<rect class="zone" x="120" y="105" width="420" height="250" rx="10"/><text class="zone-label" x="132" y="349">public subnets</text>`;
 svg += `<rect class="zone" x="120" y="415" width="420" height="130" rx="10"/><text class="zone-label" x="530" y="537" text-anchor="end">private subnets, no internet route</text>`;
-svg += EDGES.map(edge).join("");
+const edges = EDGES.map(edge);
+svg += edges.map((e) => e[0]).join("");
 for (const [k, [x, y, w, h]] of Object.entries(BOX)) {
   const ok = checksFor(passed, k).length, acc = checksFor(skipped, k).length;
   svg += `<g class="box" data-part="${k}" tabindex="0" role="button" aria-label="${esc(PARTS[k].title)}">
@@ -84,6 +85,7 @@ for (const [k, [x, y, w, h]] of Object.entries(BOX)) {
     <text x="${x + 12}" y="${y + 21}">${esc(PARTS[k].title)}</text><text class="sub" x="${x + 12}" y="${y + 38}">${esc(PARTS[k].sub)}</text>
     ${ok || acc ? `<text class="shield" x="${x + 12}" y="${y + 56}">${ok ? `✓ ${ok} checks` : ""}${acc ? `<tspan style="fill:var(--warn)">${ok ? " · " : ""}${acc} accepted</tspan>` : ""}</text>` : ""}</g>`;
 }
+svg += edges.map((e) => e[1]).join(""); // labels last, with a halo, so no line runs through them
 $("diagram").innerHTML = svg;
 
 function show(k) {
