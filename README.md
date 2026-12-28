@@ -18,7 +18,7 @@
 
 </div>
 
-> Portfolio project, built with AI-assisted engineering..
+> Portfolio project, built with AI-assisted engineering.
 
 ![AWS deploy walkthrough: the architecture page, a part's checks and tests, the security scan, the tests and the deploy workflow](docs/walkthrough.gif)
 
