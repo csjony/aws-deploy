@@ -44,6 +44,16 @@ jobs:
           checkov -d terraform --framework terraform --skip-download --soft-fail -o json > checkov.json
       - name: Build the page
         run: python3 demo/build.py site validate.json tflint.txt version.json test.txt checkov.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Play every story on the page, desktop and phone
+        run: |
+          npm i --no-save --silent playwright@1.63.0 @axe-core/playwright@4.11.0
+          npx playwright install --with-deps chromium > /dev/null
+          python3 -m http.server 8088 -d site > /dev/null 2>&1 &
+          sleep 1
+          node .github/scripts/stories.mjs http://localhost:8088/ site/shots
       - name: Publish to GitHub Pages
         if: github.ref == 'refs/heads/main'
         run: |

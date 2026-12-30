@@ -3,52 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>aws-deploy: production AWS for a small API, in Terraform</title>
-<meta name="description" content="Terraform for ECS Fargate, an Application Load Balancer, RDS PostgreSQL, Secrets Manager, autoscaling, CloudWatch alarms and keyless GitHub Actions deploys, with tests and a security scan in CI.">
-<link rel="stylesheet" href="demo.css">
+<title>AWS deploy: attack it, overload it, ship a bad release</title>
+<meta name="description" content="Production AWS for a small API, in Terraform. Try to break it on the map and see which lines of code hold: security groups, autoscaling, rollbacks and keyless deploys.">
+<meta property="og:title" content="AWS deploy: attack it, overload it, ship a bad release">
+<meta property="og:description" content="Production AWS for a small API, in Terraform. Try to break it and see which lines of code hold.">
+<meta property="og:image" content="https://csjony.github.io/aws-deploy/shots/attack.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="page.css">
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <a class="brand" href="./">aws-deploy <small>Terraform on AWS</small></a>
-  <nav><a href="#architecture">Architecture</a><a href="#security">Security scan</a><a href="#tests">Tests</a><a href="#deploy">Deploys</a><a href="https://github.com/csjony/aws-deploy">Source on GitHub</a></nav>
-</div></header>
-<main class="wrap">
-  <section class="hero">
-    <h1>Production AWS for a small API, with nothing left open.</h1>
-    <p>This Terraform runs <a href="https://csjony.github.io/expense-api/">Spendwise</a>, a FastAPI and PostgreSQL app, on AWS: ECS Fargate behind a load balancer with autoscaling, RDS PostgreSQL in private subnets that only takes TLS, secrets generated into Secrets Manager, flow logs and alarms, and deploys from GitHub Actions with no stored AWS keys and immutable, scanned images.</p>
-    <div class="chips"><span class="chip">Terraform</span><span class="chip">ECS Fargate</span><span class="chip">Application Load Balancer</span><span class="chip">RDS PostgreSQL 16</span><span class="chip">Secrets Manager</span><span class="chip">CloudWatch + SNS</span><span class="chip">GitHub Actions OIDC</span><span class="chip">terraform test</span><span class="chip">Checkov</span><span class="chip">Trivy</span></div>
+<header>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"> AWS deploy</a>
+  <h1>A small company's API on AWS. Try to break it.</h1>
+  <nav><a href="#proof">Tests and scan</a><a href="https://github.com/csjony/aws-deploy">Source</a></nav>
+</header>
+<main>
+  <div class="stories" id="stories" role="group" aria-label="What happens when"></div>
+  <div class="table">
+    <section class="sheet" aria-label="The map">
+      <p class="caption" id="caption" aria-hidden="true"></p>
+      <svg id="map" role="group" aria-label="Map of the AWS setup"></svg>
+      <p class="legend">Press a part of the map to see its Terraform. The green number is how many security checks it passes.</p>
+    </section>
+    <section class="panel" id="panel" aria-live="polite"></section>
+  </div>
+  <section class="proof" id="proof">
+    <h2>What is behind the map</h2>
+    <p class="lead">It is drawn from the project's Terraform. The stories read the same rules and numbers AWS would, and nothing here costs money: it is planned and tested against a stand-in for AWS on every push. <span id="proof-line"></span></p>
+    <div class="cols">
+      <div><h3>Tests, run on every push</h3><ul class="tests" id="tests"></ul></div>
+      <div>
+        <details><summary id="accepted-title"></summary><ul class="accepted" id="accepted"></ul></details>
+        <details><summary>The deploy workflow, with no stored keys</summary><pre id="workflow" tabindex="0"></pre></details>
+        <p>The app it runs is <a href="https://csjony.github.io/expense-api/">Spendwise</a>, a FastAPI and PostgreSQL project.</p>
+      </div>
+    </div>
   </section>
-  <div class="stats" id="stats"></div>
-
-  <section id="architecture" class="panel" style="margin-top:18px">
-    <h2>Architecture <span class="muted small">click a part to see its Terraform, checks and tests</span></h2>
-    <div class="arch"><div class="diagram-scroll"><svg id="diagram" viewBox="0 0 790 570" role="img" aria-label="Architecture diagram"></svg></div><div class="detail" id="detail"></div></div>
-  </section>
-
-  <section id="security" class="panel">
-    <h2>Security scan</h2>
-    <p class="muted small" id="scan-note"></p>
-    <h3>Accepted on purpose, each with its reason in the code</h3>
-    <table><thead><tr><th>Check</th><th>Resource</th><th>Why</th></tr></thead><tbody id="accepted"></tbody></table>
-    <details style="margin-top:12px"><summary class="small" style="cursor:pointer;color:var(--accent)" id="passed-summary"></summary><table><thead><tr><th>Check</th><th>Resources</th></tr></thead><tbody id="passed"></tbody></table></details>
-  </section>
-
-  <section id="tests" class="panel">
-    <h2>Tests</h2>
-    <p class="muted small" id="tests-note"></p>
-    <ul class="tests" id="test-list"></ul>
-    <h3>Also on every push</h3>
-    <pre class="term" id="checks"></pre>
-  </section>
-
-  <section id="deploy" class="panel">
-    <h2>The keyless deploy workflow</h2>
-    <p class="muted small">Goes in the app's repository. GitHub hands the run a short-lived token, and AWS trusts it only for pushes to main of that one repository. The image is scanned with Trivy and tagged with its commit, the tag can never move, and ECS gets a new task definition that names it, so a rollback is the previous revision.</p>
-    <pre class="term" id="workflow"></pre>
-  </section>
-  <p class="note">Nothing here runs or costs money until someone applies it in their own AWS account, so CI never applies it: it formats, validates, lints, tests against a mocked AWS provider and scans it on every push.</p>
 </main>
-<footer class="wrap">A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering.</footer>
-<script type="module" src="app.js"></script>
+<footer>A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. MIT licensed.</footer>
+<script type="module" src="page.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 
 **Production AWS for a small API in Terraform: ECS Fargate, RDS, autoscaling and keyless deploys, with 9 terraform tests and 190 security checks on every push.**
 
-<p><a href="https://csjony.github.io/aws-deploy/"><img alt="Architecture page" src="https://img.shields.io/badge/Architecture%20page-click%20through%20it-1e293b?style=for-the-badge"></a></p>
+<p><a href="https://csjony.github.io/aws-deploy/"><img alt="Open the demo" src="https://img.shields.io/badge/Open%20the%20demo-try%20to%20break%20it-14284b?style=for-the-badge"></a></p>
 
 <p><a href="https://github.com/csjony/aws-deploy/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/csjony/aws-deploy/actions/workflows/ci.yml/badge.svg"></a>
 <a href="https://github.com/csjony/aws-deploy/actions/workflows/pages.yml"><img alt="Demo site build" src="https://github.com/csjony/aws-deploy/actions/workflows/pages.yml/badge.svg"></a><br>
@@ -20,7 +20,9 @@
 
 > Portfolio project, built with AI-assisted engineering.
 
-![AWS deploy walkthrough: the architecture page, a part's checks and tests, the security scan, the tests and the deploy workflow](docs/walkthrough.gif)
+![AWS deploy demo: a request crosses the map, three back doors are refused, traffic adds tasks, a bad release rolls back, and each step shows the Terraform line behind it](docs/walkthrough.gif)
+
+**[Open the demo](https://csjony.github.io/aws-deploy/)** and try to break it: go in by the back door, send too much traffic, ship a bad release, deploy from a copied repository. Each step shows the Terraform line that decides what happens. The page works that out from the Terraform itself, so opening a port in a security group changes the story.
 
 The Terraform runs [Spendwise](https://github.com/csjony/expense-api) (FastAPI and PostgreSQL) on AWS: ECS Fargate behind a load balancer with autoscaling, RDS PostgreSQL that only takes TLS, secrets in Secrets Manager, VPC flow logs, CloudWatch alarms, and deploys from GitHub Actions through OIDC with no stored AWS keys.
 
@@ -43,6 +45,7 @@ The Terraform runs [Spendwise](https://github.com/csjony/expense-api) (FastAPI a
 | [`terraform/github_oidc.tf`](terraform/github_oidc.tf) | Keyless deploys: the OIDC trust limited to one repo and branch |
 | [`terraform/database.tf`](terraform/database.tf) | RDS that only takes TLS, with IAM auth and logs |
 | [`terraform/tests/security.tftest.hcl`](terraform/tests/security.tftest.hcl) | The tests, against a mocked AWS provider |
+| [`demo/stories.js`](demo/stories.js) | The demo's stories, worked out from the security group rules and settings |
 | [`docs/deploy-workflow.yml`](docs/deploy-workflow.yml) | The deploy workflow: build, scan, push, roll out |
 
 ## Architecture
@@ -142,6 +145,7 @@ CI runs on every push and never connects to an AWS account:
 - `terraform fmt -check`, `terraform validate` and `tflint`
 - `terraform test`: plans and applies the whole configuration against a mocked AWS provider and checks what the design depends on, such as a private, encrypted, TLS-only database, security groups that only let the previous hop in, a read-only container that gets its secrets from Secrets Manager, immutable scanned images, the HTTPS redirect and the autoscaling bounds
 - Checkov: no failed checks. The findings accepted on purpose (a NAT gateway, WAF or customer KMS keys left out for cost, for example) each carry a `checkov:skip` comment with the reason, next to the resource
+- The demo page: a browser plays all six stories on a desktop and a phone, and checks them against the Terraform and for accessibility
 
 ## Trade-offs and what I'd change for production
 

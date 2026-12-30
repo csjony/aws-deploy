@@ -58,6 +58,16 @@ def blocks() -> list[dict[str, object]]:
     return found
 
 
+def defaults() -> dict[str, object]:
+    """The default of every simple variable, so the page works with the numbers a first apply would use."""
+    text = (TF / "variables.tf").read_text()
+    found = {}
+    for name, body in re.findall(r'^variable "([a-z0-9_]+)" \{\n(.*?)^\}', text, re.M | re.S):
+        if m := re.search(r"^  default\s*=\s*(.+)$", body, re.M):
+            found[name] = json.loads(m[1])
+    return found
+
+
 def checkov(path: Path) -> dict[str, object]:
     raw = json.loads(path.read_text())
     report = raw[0] if isinstance(raw, list) else raw
@@ -101,14 +111,16 @@ def main(out: Path, validate: Path, tflint: Path, version: Path, test: Path, sca
         "tflint": tflint.read_text().strip(),
         "files": [{"file": f, "role": r} for f, r in ROLE.items()],
         "blocks": found,
+        "vars": defaults(),
         "checkov": checkov(scan),
         "tests": tests(test),
         "workflow": (HERE.parent / "docs" / "deploy-workflow.yml").read_text(),
     }
     out.mkdir(parents=True, exist_ok=True)
     (out / "data.json").write_text(json.dumps(data))
-    for f in ("index.html", "app.js", "demo.css"):
+    for f in ("index.html", "map.js", "stories.js", "page.js", "page.css", "icon.svg"):
         shutil.copy(HERE / f, out / f)
+    shutil.copytree(HERE / "fonts", out / "fonts", dirs_exist_ok=True)
     resources = sum(1 for b in found if b["kind"] == "resource")
     print(
         f"wrote {out}: {resources} resources, valid={v['valid']}, "
