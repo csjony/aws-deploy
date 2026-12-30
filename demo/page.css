@@ -50,7 +50,7 @@ svg text { font-family: Archivo, system-ui, sans-serif; fill: var(--ink); font-s
 .steps p { margin: 2px 0 0; color: var(--soft); font-size: 15px; line-height: 1.4; }
 @keyframes in { from { opacity: 0; translate: 0 6px; } }
 figure { margin: 0 0 14px; } figcaption { font-size: 14px; color: var(--soft); margin-bottom: 4px; overflow-wrap: anywhere; }
-pre { margin: 0; background: var(--ink); color: #dbe5f5; border-radius: 9px; padding: 12px 14px; overflow: auto; font: 12.5px/1.55 "Spline Sans Mono", ui-monospace, Menlo, Consolas, monospace; }
+pre { scrollbar-width: thin; scrollbar-color: #5f77a3 #14284b; margin: 0; background: var(--ink); color: #dbe5f5; border-radius: 9px; padding: 12px 14px; overflow: auto; font: 12.5px/1.55 "Spline Sans Mono", ui-monospace, Menlo, Consolas, monospace; }
 mark { background: #ffe0cc; color: #14284b; border-radius: 3px; display: inline-block; min-width: 100%; }
 .tested { font-size: 15px; margin: 0 0 12px; } .tested span { color: var(--ok); font-weight: 800; }
 .again { border: 1.5px solid var(--ink); background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; } .again:hover { background: var(--ink); color: #fff; }
