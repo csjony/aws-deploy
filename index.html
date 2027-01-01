@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS deploy: attack it, overload it, ship a bad release</title>
+<meta name="description" content="Production AWS for a small API, in Terraform. Try to break it on the map and see which lines of code hold: security groups, autoscaling, rollbacks and keyless deploys.">
+<meta property="og:title" content="AWS deploy: attack it, overload it, ship a bad release">
+<meta property="og:description" content="Production AWS for a small API, in Terraform. Try to break it and see which lines of code hold.">
+<meta property="og:image" content="https://csjony.github.io/aws-deploy/shots/attack.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"> AWS deploy</a>
+  <h1>A small company's API on AWS. Try to break it.</h1>
+  <nav><a href="#proof">Tests and scan</a><a href="https://github.com/csjony/aws-deploy">Source</a></nav>
+</header>
+<main>
+  <div class="stories" id="stories" role="group" aria-label="What happens when"></div>
+  <div class="table">
+    <section class="sheet" aria-label="The map">
+      <p class="caption" id="caption" aria-hidden="true"></p>
+      <svg id="map" role="group" aria-label="Map of the AWS setup"></svg>
+      <p class="legend">Press a part of the map to see its Terraform. The green number is how many security checks it passes.</p>
+    </section>
+    <section class="panel" id="panel" aria-live="polite"></section>
+  </div>
+  <section class="proof" id="proof">
+    <h2>What is behind the map</h2>
+    <p class="lead">It is drawn from the project's Terraform. The stories read the same rules and numbers AWS would, and nothing here costs money: it is planned and tested against a stand-in for AWS on every push. <span id="proof-line"></span></p>
+    <div class="cols">
+      <div><h3>Tests, run on every push</h3><ul class="tests" id="tests"></ul></div>
+      <div>
+        <details><summary id="accepted-title"></summary><ul class="accepted" id="accepted"></ul></details>
+        <details><summary>The deploy workflow, with no stored keys</summary><pre id="workflow" tabindex="0"></pre></details>
+        <p>The app it runs is <a href="https://csjony.github.io/expense-api/">Spendwise</a>, a FastAPI and PostgreSQL project.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. MIT licensed.</footer>
+<script type="module" src="page.js"></script>
+</body>
+</html>
