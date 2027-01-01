@@ -34,7 +34,8 @@ The Terraform runs [Spendwise](https://github.com/csjony/expense-api) (FastAPI a
 
 - Least privilege by design: the database is private and only takes connections from the API, the API only from the load balancer, and the deploy role is trusted only for one repository's main branch.
 - Infrastructure tested like code: `terraform test` with a mocked provider checks what the design depends on, and Checkov fails the build on any new finding.
-- Supply-chain care: images scanned with Trivy, ECR tags immutable and encrypted, rollbacks to the previous task definition.
+- No secret in the Terraform state: passwords are ephemeral and written through write-only arguments, and raising one number changes the database, its secret and the connection URL together.
+- Supply-chain care: images scanned with Trivy, ECR tags immutable and encrypted, every action in the deploy workflow pinned to a commit, rollbacks to the previous task definition.
 - Operations: autoscaling on CPU, alarms to SNS, flow logs and log retention set by variables.
 
 **Code worth reading**
@@ -43,6 +44,7 @@ The Terraform runs [Spendwise](https://github.com/csjony/expense-api) (FastAPI a
 | --- | --- |
 | [`terraform/network.tf`](terraform/network.tf) | VPC, subnets and security groups, each rule with a description |
 | [`terraform/github_oidc.tf`](terraform/github_oidc.tf) | Keyless deploys: the OIDC trust limited to one repo and branch |
+| [`terraform/secrets.tf`](terraform/secrets.tf) | Ephemeral passwords and write-only arguments: generated, handed to AWS, never stored by Terraform |
 | [`terraform/database.tf`](terraform/database.tf) | RDS that only takes TLS, with IAM auth and logs |
 | [`terraform/tests/security.tftest.hcl`](terraform/tests/security.tftest.hcl) | The tests, against a mocked AWS provider |
 | [`demo/stories.js`](demo/stories.js) | The demo's stories, worked out from the security group rules and settings |
@@ -77,7 +79,7 @@ The Terraform runs [Spendwise](https://github.com/csjony/expense-api) (FastAPI a
 ## What it shows
 
 - **Network isolation.** Traffic can only flow internet → load balancer → API → database. Each hop is a security group that references the one before it, not an IP range. The database sits in private subnets with no route out.
-- **No secrets in code or task definitions.** Terraform generates the database password and the JWT secret, stores them in Secrets Manager, and ECS injects them into the container at start. Only the ECS execution role can read them.
+- **No secrets in code, state or task definitions.** Terraform generates the database password and the JWT secret, writes them to Secrets Manager through write-only arguments that its state and plans don't keep, and ECS injects them into the container at start. Raise `db_password_version` or `jwt_secret_version` and start a deployment to rotate one. Only the ECS execution role can read them.
 - **Least-privilege IAM.** The app's own role has no permissions. The deploy role can push to one ECR repository, register a task definition that passes only this service's two roles, and update one ECS service, and only GitHub Actions runs on `main` of one repository can assume it.
 - **TLS to the database.** A parameter group sets `rds.force_ssl`, so the database refuses unencrypted connections. IAM database authentication is on, and slow queries and schema changes go to CloudWatch Logs.
 - **Immutable, scanned images.** ECR tags can't be moved. The deploy workflow scans the image with Trivy before it reaches AWS, tags it with its commit, and rolls it out as a new task definition revision, so the previous revision is the rollback.
@@ -112,12 +114,12 @@ docs/deploy-workflow.yml   GitHub Actions deploy workflow for the app repo
 
 ## Deploying
 
-You need Terraform 1.10+, AWS credentials for your account, and Docker.
+You need Terraform 1.11+, AWS credentials for your account, and Docker.
 
 ```bash
 cd terraform
 cp terraform.tfvars.example terraform.tfvars    # set region and alarm_email
-# Recommended: uncomment the S3 backend in versions.tf (state contains secrets)
+# Recommended: uncomment the S3 backend in versions.tf, so the state isn't on one laptop
 terraform init
 terraform plan
 terraform apply
@@ -143,13 +145,14 @@ To tear down: set `db_deletion_protection = false` and `deletion_protection = fa
 CI runs on every push and never connects to an AWS account:
 
 - `terraform fmt -check`, `terraform validate` and `tflint`
-- `terraform test`: plans and applies the whole configuration against a mocked AWS provider and checks what the design depends on, such as a private, encrypted, TLS-only database, security groups that only let the previous hop in, a read-only container that gets its secrets from Secrets Manager, immutable scanned images, the HTTPS redirect and the autoscaling bounds
+- `terraform test`: plans and applies the whole configuration against a mocked AWS provider and checks what the design depends on, such as a private, encrypted, TLS-only database, security groups that only let the previous hop in, a read-only container that gets its secrets from Secrets Manager, secrets kept out of the state and changed everywhere at once, immutable scanned images, the HTTPS redirect and the autoscaling bounds
 - Checkov: no failed checks. The findings accepted on purpose (a NAT gateway, WAF or customer KMS keys left out for cost, for example) each carry a `checkov:skip` comment with the reason, next to the resource
 - The demo page: a browser plays all six stories on a desktop and a phone, and checks them against the Terraform and for accessibility
 
 ## Trade-offs and what I'd change for production
 
-- **State holds the generated passwords.** Keep it in an encrypted S3 bucket with restricted access (the commented backend). Next step: RDS-managed master credentials with rotation.
+- **The API connects as the database's owner.** A separate role without schema rights would limit what a bug can do; it needs a migration step that runs as the owner before each deploy.
+- **TLS to the database is required but not verified.** `sslmode=require` encrypts without checking who answers. `verify-full` needs Amazon's CA bundle in the image.
 - **No NAT gateway.** Cheaper, but tasks need public IPs. With a NAT gateway or VPC endpoints for ECR, Secrets Manager and CloudWatch, tasks could move to private subnets.
 - **Costs left out on purpose.** WAF, load balancer access logs, customer-managed KMS keys and a one-year log retention each add a monthly cost; the page lists each one Checkov flags, with why. Turn them on for a regulated or high-traffic service.
 - **Next:** AWS WAF on the load balancer, multi-AZ database, Route 53 and ACM managed in the same code, and separate staging and production workspaces.

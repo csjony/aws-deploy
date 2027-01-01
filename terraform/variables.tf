@@ -131,3 +131,15 @@ variable "deletion_protection" {
   type        = bool
   default     = true
 }
+
+variable "db_password_version" {
+  description = "Raise by one to give the database a new password. Then start a new deployment, so the tasks read it."
+  type        = number
+  default     = 1
+}
+
+variable "jwt_secret_version" {
+  description = "Raise by one for a new token signing key. Everyone signs in again after the next deployment."
+  type        = number
+  default     = 1
+}

@@ -1,8 +1,3 @@
-resource "random_password" "db" {
-  length  = 32
-  special = false # keeps the connection URL simple to build
-}
-
 resource "aws_db_subnet_group" "main" {
   name       = var.project
   subnet_ids = aws_subnet.private[*].id
@@ -43,7 +38,10 @@ resource "aws_db_instance" "main" {
 
   db_name  = "expenses"
   username = "expenses"
-  password = random_password.db.result
+
+  # Write-only: Terraform hands the password over and keeps no copy in its state or plan.
+  password_wo         = ephemeral.aws_secretsmanager_secret_version.db_password.secret_string
+  password_wo_version = var.db_password_version
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.db.id]

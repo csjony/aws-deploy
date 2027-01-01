@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.10"
+  required_version = ">= 1.11" # write-only arguments, which keep the secrets out of the state
 
   required_providers {
     aws = {
@@ -12,7 +12,7 @@ terraform {
     }
   }
 
-  # State holds generated secrets, so keep it in an encrypted, private bucket.
+  # State describes the whole account layout (no secrets), so keep it in an encrypted, private bucket.
   # Uncomment and set your own bucket before the first apply:
   #
   # backend "s3" {

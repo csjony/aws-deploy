@@ -27,11 +27,11 @@ ROLE = {
     "github_oidc.tf": "GitHub OIDC provider and the deploy role",
 }
 
-BLOCK = re.compile(r'^(resource|data) "([a-z0-9_]+)" "([a-z0-9_]+)" \{', re.M)
+BLOCK = re.compile(r'^(resource|data|ephemeral) "([a-z0-9_]+)" "([a-z0-9_]+)" \{', re.M)
 
 
 def blocks() -> list[dict[str, object]]:
-    """Every resource and data block, with its file, first line and code."""
+    """Every resource, data and ephemeral block, with its file, first line and code."""
     found = []
     for name in ROLE:
         text = (TF / name).read_text()
@@ -49,7 +49,7 @@ def blocks() -> list[dict[str, object]]:
                     "kind": m[1],
                     "type": m[2],
                     "name": m[3],
-                    "address": f"{'data.' if m[1] == 'data' else ''}{m[2]}.{m[3]}",
+                    "address": f"{'' if m[1] == 'resource' else m[1] + '.'}{m[2]}.{m[3]}",
                     "file": name,
                     "line": start + 1,
                     "code": "\n".join(lines[start : end + 1]),

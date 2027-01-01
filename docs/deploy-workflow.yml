@@ -5,11 +5,19 @@
 # Set these repository variables first (Settings > Secrets and variables > Actions > Variables):
 #   AWS_REGION, AWS_DEPLOY_ROLE_ARN, ECR_REPOSITORY_URL, ECS_CLUSTER, ECS_SERVICE, ECS_TASK_FAMILY
 # (all printed by `terraform output`).
+#
+# Every action is pinned to the commit of its release, not to its tag. A tag can be moved to other
+# code by whoever takes over the action's repository, and this job can change what runs in AWS.
 name: Deploy
 
 on:
   push:
     branches: [main]
+
+# One deploy at a time, in order, and never stopped halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 permissions:
   id-token: write # lets the job request a GitHub OIDC token
@@ -24,7 +32,9 @@ jobs:
       # means this image.
       IMAGE: ${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build the image
         run: docker build -t "$IMAGE" .
@@ -32,19 +42,19 @@ jobs:
       # Stop before anything reaches AWS if the image has a known critical or high
       # vulnerability with a fix available.
       - name: Scan it for known vulnerabilities
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
       - name: Push it
         run: docker push "$IMAGE"
@@ -55,14 +65,14 @@ jobs:
         run: aws ecs describe-task-definition --task-definition "${{ vars.ECS_TASK_FAMILY }}" --query taskDefinition > task-definition.json
 
       - id: render
-        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        uses: aws-actions/amazon-ecs-render-task-definition@312c0ac6c469114106a46ec75c89d84f232c0ddc # v1.9.2
         with:
           task-definition: task-definition.json
           container-name: api
           image: ${{ env.IMAGE }}
 
       - name: Roll it out and wait until it's healthy
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        uses: aws-actions/amazon-ecs-deploy-task-definition@9063232df05ea8445e5f7a43715a5e9b8a5cfa9f # v2.6.5
         with:
           task-definition: ${{ steps.render.outputs.task-definition }}
           cluster: ${{ vars.ECS_CLUSTER }}

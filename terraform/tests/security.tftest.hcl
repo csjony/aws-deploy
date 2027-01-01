@@ -8,6 +8,9 @@ mock_provider "aws" {
       names = ["eu-west-1a", "eu-west-1b", "eu-west-1c"]
     }
   }
+  mock_data "aws_caller_identity" {
+    defaults = { account_id = "123456789012" }
+  }
   mock_data "aws_iam_policy_document" {
     defaults = {
       json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
@@ -115,6 +118,39 @@ run "the_container_is_locked_down_and_gets_secrets_from_secrets_manager" {
   assert {
     condition     = aws_ecs_service.api.deployment_circuit_breaker[0].rollback
     error_message = "A deploy that never gets healthy must roll back."
+  }
+}
+
+run "no_secret_is_in_the_state" {
+  assert {
+    condition     = aws_db_instance.main.password == null && aws_db_instance.main.password_wo_version == 1
+    error_message = "The database password must be written through password_wo, which the state doesn't keep."
+  }
+  assert {
+    condition = alltrue([for v in [
+      aws_secretsmanager_secret_version.db_password,
+      aws_secretsmanager_secret_version.database_url,
+      aws_secretsmanager_secret_version.jwt_secret,
+    ] : v.secret_string_wo_version == 1])
+    error_message = "Every secret must be written through secret_string_wo, which the state doesn't keep."
+  }
+}
+
+run "the_password_changes_everywhere_at_once" {
+  variables {
+    db_password_version = 2
+  }
+  assert {
+    condition = toset([
+      aws_db_instance.main.password_wo_version,
+      aws_secretsmanager_secret_version.db_password.secret_string_wo_version,
+      aws_secretsmanager_secret_version.database_url.secret_string_wo_version,
+    ]) == toset([2])
+    error_message = "The database, its secret and the connection URL must get the new password together."
+  }
+  assert {
+    condition     = aws_secretsmanager_secret_version.jwt_secret.secret_string_wo_version == 1
+    error_message = "A new database password must not sign everyone out."
   }
 }
 

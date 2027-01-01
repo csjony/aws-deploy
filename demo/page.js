@@ -13,7 +13,7 @@ function part(b) {
   if (b.file === 'autoscaling.tf') return 'api';
   if (b.file === 'ecr.tf') return 'ecr';
   if (b.file === 'monitoring.tf') return 'alarms';
-  if (b.file === 'secrets.tf' || a === 'random_password.jwt') return 'secrets';
+  if (b.file === 'secrets.tf') return 'secrets';
   if (b.file === 'database.tf' || /\.db(_|$)|db_from_app/.test(a)) return 'db';
   if (b.file === 'alb.tf' || /\.alb(_|$)|alb_/.test(a)) return 'alb';
   if (b.file === 'ecs.tf' || /\.app(_|$)|app_/.test(a)) return 'api';
@@ -24,7 +24,7 @@ const ABOUT = {
   alb: ['Load balancer', 'Takes HTTP and HTTPS in two zones. With a certificate it serves TLS 1.3 and sends port 80 to HTTPS.'],
   api: ['API on Fargate', 'Runs the API with a read-only file system. Secrets arrive when a task starts, and the number of tasks follows the CPU.'],
   db: ['PostgreSQL on RDS', 'Encrypted, backed up for 7 days and protected from deletion. It has no way to the internet and answers only the API, only over TLS.'],
-  secrets: ['Secrets Manager', 'Terraform makes the database password and the signing secret. Only the role that starts tasks can read them.'],
+  secrets: ['Secrets Manager', 'Terraform makes the database password and the signing secret, and keeps no copy of them in its state. Only the role that starts tasks can read them.'],
   ecr: ['Image store (ECR)', 'Images are scanned when they arrive, and a tag can never be moved to another image. The newest 20 are kept.'],
   alarms: ['Alarms', 'Errors, slow answers, unhealthy tasks, CPU and a filling disk each send an e-mail.'],
   github: ['GitHub Actions', 'Deploys without a stored key. AWS trusts pushes to main of one repository, for this one service.'],

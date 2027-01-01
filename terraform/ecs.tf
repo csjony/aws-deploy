@@ -21,6 +21,12 @@ data "aws_iam_policy_document" "ecs_assume" {
       type        = "Service"
       identifiers = ["ecs-tasks.amazonaws.com"]
     }
+    # The service acts for every AWS customer; only this account's tasks may use the roles.
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
   }
 }
 
